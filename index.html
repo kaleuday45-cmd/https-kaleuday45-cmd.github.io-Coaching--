@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shri Sai Coaching Classes</title>
+
+<style>
+body{margin:0;font-family:Arial;background:#eef4ff;}
+header{background:#0d6efd;color:white;text-align:center;padding:15px;}
+.container{padding:15px;}
+.card{background:white;padding:15px;margin-bottom:15px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,0.1);}
+button{background:#0d6efd;color:white;border:none;padding:8px;margin:4px 0;width:100%;border-radius:5px;}
+select,input{width:100%;padding:8px;margin:5px 0;}
+.hidden{display:none;}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+small{color:gray;}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>Shri Sai Coaching Classes, Kamptee</h2>
+<p>Kamptee, Nagpur | 9175190708</p>
+</header>
+
+<div class="container">
+
+<div id="setup" class="card">
+<h3>Select Board</h3>
+<select id="board">
+<option>CBSE</option>
+<option>State Board</option>
+</select>
+
+<h3>Select Class</h3>
+<select id="cls">
+<option>5th</option><option>6th</option>
+<option>7th</option><option>8th</option>
+<option>9th</option><option>10th</option>
+</select>
+
+<button onclick="enterApp()">Continue</button>
+</div>
+
+<div id="dashboard" class="hidden">
+
+<div class="card grid">
+<button onclick="show('students')">Students</button>
+<button onclick="show('attendance')">Attendance</button>
+<button onclick="show('fees')">Fees</button>
+<button onclick="show('backup')">Backup</button>
+</div>
+
+<!-- STUDENTS -->
+<div id="students" class="card hidden">
+<h3>Students</h3>
+<input type="text" id="studentName" placeholder="Student Name">
+<button onclick="addStudent()">Add Student</button>
+<ul id="studentList"></ul>
+</div>
+
+<!-- ATTENDANCE -->
+<div id="attendance" class="card hidden">
+<h3>Attendance</h3>
+<input type="date" id="attDate">
+<ul id="attList"></ul>
+<button onclick="monthlyReport()">Monthly Report</button>
+<button onclick="exportAttendance()">Export CSV</button>
+<button onclick="window.print()">Print</button>
+<p id="report"></p>
+</div>
+
+<!-- FEES -->
+<div id="fees" class="card hidden">
+<h3>Fees</h3>
+<input type="number" id="monthlyFee" placeholder="Enter Monthly Fee Amount">
+<button onclick="setMonthlyFee()">Set Monthly Fee</button>
+<ul id="feeList"></ul>
+<button onclick="exportFees()">Export CSV</button>
+<button onclick="window.print()">Print</button>
+</div>
+
+<!-- BACKUP -->
+<div id="backup" class="card hidden">
+<h3>Backup & Restore</h3>
+<button onclick="backupData()">Download Backup</button>
+<input type="file" onchange="restoreData(event)">
+</div>
+
+</div>
+</div>
+
+<script>
+let board="",cls="";
+let db=JSON.parse(localStorage.getItem("coachingDB"))||{};
+
+function key(){ return board+"_"+cls; }
+
+function enterApp(){
+board=document.getElementById("board").value;
+cls=document.getElementById("cls").value;
+if(!db[key()]) db[key()]={students:[],attendance:[],fees:[],monthlyFee:0};
+localStorage.setItem("coachingDB",JSON.stringify(db));
+document.getElementById("setup").classList.add("hidden");
+document.getElementById("dashboard").classList.remove("hidden");
+loadAll();
+}
+
+function show(id){
+document.querySelectorAll("#dashboard .card").forEach(c=>{if(c.id)c.classList.add("hidden");});
+document.getElementById(id).classList.remove("hidden");
+}
+
+function save(){ localStorage.setItem("coachingDB",JSON.stringify(db)); }
+
+function addStudent(){
+let name=document.getElementById("studentName").value;
+if(!name)return;
+db[key()].students.push(name);
+db[key()].fees.push({name:name,paid:false});
+save();
+document.getElementById("studentName").value="";
+loadAll();
+}
+
+function deleteStudent(i){
+db[key()].students.splice(i,1);
+db[key()].fees.splice(i,1);
+save();
+loadAll();
+}
+
+function loadStudents(){
+let list=document.getElementById("studentList");
+list.innerHTML="";
+db[key()].students.forEach((s,i)=>{
+let li=document.createElement("li");
+li.innerHTML=s+" <button onclick='deleteStudent("+i+")'>Delete</button>";
+list.appendChild(li);
+});
+}
+
+function loadAttendance(){
+let list=document.getElementById("attList");
+list.innerHTML="";
+db[key()].students.forEach((s,i)=>{
+let li=document.createElement("li");
+li.innerHTML=s+
+" <button onclick='markAtt("+i+",\"Present\")'>P</button>"+
+" <button onclick='markAtt("+i+",\"Absent\")'>A</button>";
+list.appendChild(li);
+});
+}
+
+function markAtt(i,status){
+let date=document.getElementById("attDate").value;
+if(!date){alert("Select date");return;}
+db[key()].attendance.push({name:db[key()].students[i],date:date,status:status});
+save();
+alert("Marked");
+}
+
+function monthlyReport(){
+let month=new Date().getMonth()+1;
+let count={};
+db[key()].attendance.forEach(a=>{
+let m=new Date(a.date).getMonth()+1;
+if(m===month && a.status==="Present"){
+count[a.name]=(count[a.name]||0)+1;
+}
+});
+let text="Monthly Present Count:\n";
+for(let n in count) text+=n+" : "+count[n]+" days\n";
+document.getElementById("report").innerText=text;
+}
+
+function exportAttendance(){
+let rows="Name,Date,Status\n";
+db[key()].attendance.forEach(a=>{
+rows+=a.name+","+a.date+","+a.status+"\n";
+});
+download(rows,"attendance.csv");
+}
+
+function setMonthlyFee(){
+db[key()].monthlyFee=document.getElementById("monthlyFee").value;
+save();
+loadFees();
+}
+
+function loadFees(){
+let list=document.getElementById("feeList");
+list.innerHTML="";
+db[key()].fees.forEach((f,i)=>{
+let li=document.createElement("li");
+li.innerHTML=f.name+
+" - ₹"+db[key()].monthlyFee+
+" - "+(f.paid?"Paid":"Pending")+
+" <button onclick='pay("+i+")'>Mark Paid</button>";
+list.appendChild(li);
+});
+}
+
+function pay(i){
+db[key()].fees[i].paid=true;
+save();
+loadFees();
+}
+
+function exportFees(){
+let rows="Name,Amount,Status\n";
+db[key()].fees.forEach(f=>{
+rows+=f.name+","+db[key()].monthlyFee+","+(f.paid?"Paid":"Pending")+"\n";
+});
+download(rows,"fees.csv");
+}
+
+function download(content,name){
+let blob=new Blob([content],{type:"text/csv"});
+let a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download=name;
+a.click();
+}
+
+function backupData(){
+let dataStr=JSON.stringify(db);
+download(dataStr,"backup.json");
+}
+
+function restoreData(e){
+let file=e.target.files[0];
+let reader=new FileReader();
+reader.onload=function(){
+db=JSON.parse(reader.result);
+save();
+alert("Data Restored");
+};
+reader.readAsText(file);
+}
+
+function loadAll(){
+loadStudents();
+loadAttendance();
+loadFees();
+}
+</script>
+
+</body>
+</html>
